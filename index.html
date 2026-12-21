@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIME-TO-TEU Command Center</title>
+<meta name="claude:search" content="An interactive smart port command center prototype for a container terminal, opening on an underwater scene where a giant title sits on a moving waterline with a container ship sailing across it. Below, a glass operations dashboard has clickable KPI cards, a demand and capacity chart with growth and plan toggles, a terminal map with hotspots, a berth optimiser, customs release alerts, worker safety alerts, a gate decision simulator and an NPV scenario slider. It resembles an ocean cleanup dashboard or a vessel traffic and port operations console.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--top:#3a86c2;--water:#2b72ae;--deep:#174f84;--abyss:#0b2f55;--night:#071f3b;--navy:#0a2b4d;--ink:#fff;--mute:#cfe3f3;--soft:#9fc3e0;--glass:rgba(120,180,230,.16);--glass2:rgba(20,60,110,.42);--line:rgba(255,255,255,.22);--coral:#ff7a45;--ok:#6ee7a8;--warn:#ffc35a;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--night);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{margin:0;line-height:1.1;font-weight:600}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:99px;border:1.5px solid #fff;background:transparent;color:#fff;font-weight:500;text-decoration:none;transition:background .2s,color .2s}
+.btn:hover,.btn.solid{background:#fff;color:var(--navy)}
+.btn.solid:hover{background:#dff0ff}
+.btn.sm{min-height:36px;padding:0 14px;font-size:14px}
+.muted{color:var(--mute)}.small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{position:fixed;inset:0 0 auto;z-index:30;transition:background .3s}
+nav.solid{background:rgba(10,43,77,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+nav .wrap{display:flex;align-items:center;gap:12px;height:72px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;color:#fff;text-decoration:none;margin-right:auto}
+.logo img{width:34px;height:34px}
+.menu{display:flex;gap:2px}
+.menu a{color:#fff;text-decoration:none;font-size:15px;font-weight:500;padding:10px 14px;border-radius:99px}
+.menu a:hover,.menu a.on{background:rgba(255,255,255,.14)}
+.bell{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);display:grid;place-items:center}
+.bell svg{width:20px;height:20px}
+.bell b{position:absolute;top:4px;right:4px;min-width:18px;height:18px;border-radius:9px;background:var(--coral);font-size:11px;display:grid;place-items:center;padding:0 4px}
+.drop{position:absolute;right:max(4vw,16px);top:70px;width:min(360px,calc(100vw - 32px));padding:14px;border-radius:18px;background:rgba(10,43,77,.96);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.drop[hidden]{display:none}
+.drop h4{font-size:15px;margin-bottom:8px;display:flex;justify-content:space-between}
+.drop h4 button{border:0;background:none;color:var(--soft);font-size:13px}
+@media(max-width:820px){.menu{display:none}}
+</style>
+<nav id="nav">
+  <div class="wrap">
+    <a class="logo" href="#top"><img src="logo.png" alt="Indonesia Ocean Expo 2027 logo">TIME-TO-TEU</a>
+    <div class="menu" id="menu"><a href="#ops">Overview</a><a href="#clocks">Clocks</a><a href="#decide">Decide</a><a href="#roadmap">Roadmap</a></div>
+    <button class="bell" id="bell" aria-label="Notifications" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg><b id="bellN">3</b></button>
+    <button class="btn sm" id="roleBtn">Log in</button>
+  </div>
+  <div class="drop" id="drop" hidden><h4>Alerts <button id="clearN">Mark all read</button></h4><div class="feed" id="nfeed"></div></div>
+</nav>
+
+<style>
+.hero{position:relative;height:max(640px,100vh);overflow:hidden;background:linear-gradient(180deg,#4b95cf 0%,#3a86c2 34%,var(--water) 34.2%,var(--deep) 70%,var(--abyss) 100%)}
+#sea{position:absolute;left:0;right:0;bottom:0;top:34%;width:100%;height:66%;display:block}
+.surface{position:absolute;left:0;width:200%;top:calc(34% - 14px);height:28px;animation:surf 9s linear infinite}
+.surface.b{animation-duration:14s;opacity:.55;top:calc(34% - 10px)}
+@keyframes surf{to{transform:translateX(-50%)}}
+.title{position:absolute;left:0;right:0;top:34%;transform:translateY(-50%);text-align:center;font-weight:900;font-size:clamp(46px,12.6vw,200px);letter-spacing:-.02em;line-height:1;white-space:nowrap;pointer-events:none}
+.title span{display:block}
+.title .up{color:var(--navy);clip-path:inset(0 0 50% 0)}
+.title .down{position:absolute;inset:0;color:rgba(214,238,255,.55);clip-path:inset(50% 0 0 0);animation:sway 6s ease-in-out infinite}
+@keyframes sway{50%{transform:translateX(6px) skewX(-1.5deg)}}
+.ship{position:absolute;z-index:2;pointer-events:auto;top:calc(34% - 54px);left:-260px;width:240px;animation:sail 48s linear infinite;cursor:pointer;pointer-events:auto}
+.ship svg{display:block;width:100%;animation:rock 4s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes sail{to{transform:translateX(calc(100vw + 300px))}}
+@keyframes rock{50%{transform:rotate(-1.2deg) translateY(2px)}}
+.hero .under{position:absolute;left:0;right:0;top:calc(34% + clamp(40px,8vw,120px));text-align:center;padding-inline:16px}
+.hero .under p{font-size:clamp(18px,2.6vw,32px);font-weight:300;letter-spacing:.06em}
+.hero .under p:first-child{font-weight:700}
+.hero .under .note{font-size:14px;color:var(--mute);margin-top:8px;letter-spacing:0}
+.hero .under .btn{margin-top:28px;font-size:17px}
+.whale{position:absolute;top:48%;width:min(92vw,1050px);cursor:pointer;opacity:.9;animation:glide 80s linear infinite;animation-delay:-30s}
+.whale img{display:block;width:100%;height:auto}
+.whale img{animation:bobw 9s ease-in-out infinite}
+@keyframes glide{from{transform:translateX(105vw)}to{transform:translateX(-110vw)}}
+@keyframes bobw{50%{transform:translateY(-18px) rotate(-1.5deg)}}
+@media(max-width:600px){.whale{top:62%}}
+.par{position:absolute;inset:0;pointer-events:none;will-change:transform}
+.par > *{pointer-events:auto}
+.beams{position:absolute;left:0;right:0;top:34%;bottom:0;overflow:hidden;pointer-events:none}
+.beams span{position:absolute;top:-10%;width:14%;height:120%;background:linear-gradient(180deg,rgba(190,225,255,.16),rgba(190,225,255,0) 75%);transform-origin:top center;animation:beam 9s ease-in-out infinite}
+.beams span:nth-child(1){left:12%;transform:rotate(16deg);animation-delay:-2s}
+.beams span:nth-child(2){left:38%;width:9%;transform:rotate(12deg);animation-duration:12s}
+.beams span:nth-child(3){left:62%;width:16%;transform:rotate(18deg);animation-delay:-5s}
+.beams span:nth-child(4){left:84%;width:8%;transform:rotate(10deg);animation-duration:11s;animation-delay:-7s}
+@keyframes beam{0%,100%{opacity:.35;translate:0 0}50%{opacity:1;translate:3vw 0}}
+.school-wrap .school{position:absolute;top:70%;width:180px;height:90px;animation:schoolx 42s linear infinite;animation-delay:-12s}
+.school i{position:absolute;width:14px;height:6px;border-radius:60% 40% 40% 60%;background:#0a2b4d;opacity:.75;animation:dart 2.6s ease-in-out infinite}
+.school i::after{content:"";position:absolute;right:-5px;top:0;border:3px solid transparent;border-left:5px solid #0a2b4d}
+@keyframes schoolx{from{transform:translateX(110vw)}to{transform:translateX(-30vw)}}
+@keyframes dart{50%{transform:translate(-6px,4px)}}
+.title-wrap{position:absolute;inset:0;pointer-events:none;will-change:transform}
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+.tilt{transition:transform .2s ease}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(40% 30% at 30% 40%,rgba(43,114,174,.25),transparent 70%),radial-gradient(35% 30% at 75% 70%,rgba(23,79,132,.3),transparent 70%);animation:current 30s ease-in-out infinite alternate;pointer-events:none}
+@keyframes current{to{transform:translate(6%,-5%) rotate(8deg)}}
+.reef{position:absolute;bottom:0;left:0;width:100%;height:24%;pointer-events:none}
+.caught{position:absolute;padding:8px 12px;border-radius:12px;background:rgba(10,43,77,.9);font-size:13px;white-space:nowrap;transform:translate(-50%,-120%);pointer-events:none;animation:pop .25s ease-out}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-90%)}}
+@media(max-width:600px){.ship{width:150px;top:calc(34% - 34px)}}
+</style>
+<header class="hero" id="top">
+  <canvas id="sea" aria-hidden="true"></canvas>
+  <svg class="reef" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 220V120c60-30 110-10 160 20s90-40 150-50 80 50 140 40 70-70 140-60 90 60 160 50 80-50 150-40 100 60 170 40 90-50 150-40 70 40 160 30 40-10 60-10v120z" fill="#0b2f55" opacity=".7"/><path d="M0 220v-50c90-20 140 20 220 10s120-40 200-30 110 40 200 30 120-30 200-20 140 30 220 20 160-20 260-10 100 20 140 20v30z" fill="#071f3b"/></svg>
+  <div class="title-wrap" id="tw">
+  <svg class="surface" viewBox="0 0 2880 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14 Q90 2 180 14 T360 14 T540 14 T720 14 T900 14 T1080 14 T1260 14 T1440 14 T1620 14 T1800 14 T1980 14 T2160 14 T2340 14 T2520 14 T2700 14 T2880 14 V28 H0Z" fill="rgba(255,255,255,.22)"/></svg>
+  <svg class="surface b" viewBox="0 0 2880 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14 Q120 26 240 14 T480 14 T720 14 T960 14 T1200 14 T1440 14 T1680 14 T1920 14 T2160 14 T2400 14 T2640 14 T2880 14 V28 H0Z" fill="rgba(255,255,255,.18)"/></svg>
+  <h1 class="title" aria-label="TIME-TO-TEU"><span class="up">TIME-TO-TEU</span><span class="down" aria-hidden="true">TIME-TO-TEU</span></h1>
+  <div class="ship" id="ship" title="Click the vessel">
+    <svg viewBox="0 0 240 70" aria-hidden="true" style="overflow:visible">
+      <path d="M4 44h232l-16 22H24z" fill="#0a2b4d"/><path d="M4 44h232l-3 5H7z" fill="#c8402e"/>
+      <g fill="#ff7a45"><rect x="30" y="30" width="22" height="13"/><rect x="78" y="30" width="22" height="13"/><rect x="150" y="16" width="22" height="13"/></g>
+      <g fill="#e9f4ff"><rect x="54" y="30" width="22" height="13"/><rect x="102" y="16" width="22" height="13"/><rect x="174" y="30" width="22" height="13"/></g>
+      <g fill="#3a86c2"><rect x="102" y="30" width="22" height="13"/><rect x="126" y="30" width="22" height="13"/><rect x="54" y="16" width="22" height="13"/><rect x="150" y="30" width="22" height="13"/></g>
+      <g fill="#174f84"><rect x="126" y="16" width="22" height="13"/><rect x="78" y="16" width="22" height="13"/><rect x="30" y="16" width="22" height="13"/></g>
+      <path d="M200 44V14h22v30z" fill="#f2f7fb"/><rect x="204" y="18" width="14" height="4" fill="#0a2b4d"/><rect x="208" y="4" width="6" height="10" fill="#0a2b4d"/>
+    </svg>
+  </div>
+  </div>
+  <div class="beams" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <div class="par" data-d="0.18" data-m="18"><div class="whale" data-fact="A humpback travels thousands of kilometres a year; a vessel call here spends 32.3 hours at berth."><img src="whales.webp" alt="Humpback whale and calf" width="1100" height="343"></div></div>
+  <div class="par school-wrap" data-d="0.1" data-m="10" aria-hidden="true"><div class="school"><i style="left:0px;top:0px;animation-delay:-0.00s"></i><i style="left:37px;top:23px;animation-delay:-0.37s"></i><i style="left:74px;top:46px;animation-delay:-0.74s"></i><i style="left:111px;top:69px;animation-delay:-1.11s"></i><i style="left:8px;top:22px;animation-delay:-1.48s"></i><i style="left:45px;top:45px;animation-delay:-1.85s"></i><i style="left:82px;top:68px;animation-delay:-2.22s"></i><i style="left:119px;top:21px;animation-delay:-2.59s"></i><i style="left:16px;top:44px;animation-delay:-2.96s"></i><i style="left:53px;top:67px;animation-delay:-3.33s"></i><i style="left:90px;top:20px;animation-delay:-3.70s"></i><i style="left:127px;top:43px;animation-delay:-4.07s"></i><i style="left:24px;top:66px;animation-delay:-4.44s"></i><i style="left:61px;top:19px;animation-delay:-4.81s"></i><i style="left:98px;top:42px;animation-delay:-5.18s"></i><i style="left:135px;top:65px;animation-delay:-5.55s"></i></div></div>
+  <div class="under">
+    <p>SMART PORT COMMAND CENTER</p>
+    <p class="note">Samudra Nusantara Container Terminal · berth hours, yard days and safe minutes on one screen</p>
+    <a class="btn solid" href="#ops">View dashboard</a>
+  </div>
+</header>
+
+<style>
+.ops{position:relative;margin-top:-170px;z-index:5}
+.board{padding:clamp(16px,2.4vw,28px);background:linear-gradient(180deg,rgba(64,130,190,.42),rgba(16,58,104,.62));border:1px solid var(--line);border-radius:26px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 30px 80px rgba(0,10,30,.45)}
+.bhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.bhead h2{font-size:clamp(24px,2.6vw,32px)}
+.seg{display:inline-flex;padding:4px;border-radius:99px;background:rgba(0,30,60,.35);border:1px solid var(--line)}
+.seg button{border:0;background:none;min-height:36px;padding:0 14px;border-radius:99px;font-size:14px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--navy);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:118px;padding:14px 12px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.08);transition:background .2s,transform .2s;color:#fff}
+.card:hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
+.card[aria-pressed=true]{background:rgba(255,255,255,.2);border-color:#fff}
+.card b{font-size:clamp(24px,2.5vw,32px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.15}
+.card b small{font-size:14px;font-weight:400;margin-left:4px;opacity:.9}
+.card span{display:block;font-size:14px;color:#fff;white-space:nowrap}
+.card i{font-style:normal;font-size:13px;color:#fff;opacity:.8;white-space:nowrap}
+.pane{padding:16px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.pane > header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pane h3{font-size:17px}
+.legend{display:flex;gap:6px;flex-wrap:wrap}
+.legend button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;border-radius:99px;min-height:32px;padding:0 10px;font-size:13px;color:#fff}
+.legend button[aria-pressed=false]{opacity:.4}
+.legend i{width:10px;height:10px;border-radius:50%}
+.search{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:0 12px;background:rgba(0,30,60,.3)}
+.search input{border:0;background:none;outline:none;min-height:34px;font-size:16px;width:150px}
+#chart{width:100%;height:240px;display:block;touch-action:none}
+.tip{position:absolute;pointer-events:none;padding:8px 10px;border-radius:10px;background:rgba(10,43,77,.95);border:1px solid var(--line);font-size:13px;white-space:nowrap;transform:translate(-50%,-110%)}
+.tip[hidden]{display:none}
+#tmap{width:100%;display:block;border-radius:12px;background:#174f84}
+#tmap .hs{cursor:pointer}
+#tmap .hs circle.p{animation:pulse 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{from{transform:scale(1);opacity:.9}to{transform:scale(2.6);opacity:0}}
+#tmap .hs.sel circle.c{fill:#fff}
+.spots{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:250px;overflow:auto}
+.spot{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:rgba(255,255,255,.05);color:#fff}
+.spot:hover{background:rgba(255,255,255,.1)}
+.spot.sel{border-color:#fff;background:rgba(255,255,255,.14)}
+.spot em{font-style:normal;font-weight:600}
+.spot span{font-size:13px;color:var(--mute)}
+.spot b{font-size:13px;font-weight:500;padding:3px 8px;border-radius:99px}
+.lv-h{background:rgba(255,107,107,.25);color:#ffc2c2}.lv-m{background:rgba(255,195,90,.22);color:#ffe2a8}.lv-l{background:rgba(110,231,168,.2);color:#bff5d8}
+.detail{margin-top:10px;padding:12px;border-radius:12px;background:rgba(0,30,60,.35);font-size:14px;min-height:72px}
+.detail b{display:block}
+</style>
+<section class="ops" id="ops">
+  <div class="wrap">
+    <div class="board">
+      <div class="bhead">
+        <div><h2>Today's operations</h2><p class="muted small">Simulated 2027 operations on the casebook's 2025 baseline · sample data where noted</p></div>
+        <div class="seg" role="group" aria-label="Plan shown" id="planSeg"><button aria-pressed="false" data-p="0">Do nothing</button><button aria-pressed="true" data-p="1">Stage 1</button><button aria-pressed="false" data-p="2">Full plan</button></div>
+      </div>
+      <div class="cols">
+        <div>
+          <div class="cards" id="cards">
+            <button class="card" aria-pressed="true" data-m="vol"><b id="c-vol">2.14<small>M TEU</small></b><span>Served in 2031</span><i id="c-vol-d">+52k TEU a year</i></button>
+            <button class="card" aria-pressed="false" data-m="prod"><b id="c-prod">70.2<small>TEU/h</small></b><span>Per berth hour</span><i id="c-prod-d">from 68.5 in 2025</i></button>
+            <button class="card" aria-pressed="false" data-m="npv"><b id="c-npv">Rp144<small>bn</small></b><span>NPV at 11.5% WACC</span><i id="c-npv-d">CAPEX Rp20 bn</i></button>
+          </div>
+          <div class="pane" style="position:relative">
+            <header><h3 id="chartTitle">Demand against capacity</h3>
+              <div class="legend" id="legend"><button aria-pressed="true" data-s="dem"><i style="background:#fff"></i>Demand</button><button aria-pressed="true" data-s="cap"><i style="background:#ff7a45"></i>Served</button></div>
+              <div class="seg" role="group" aria-label="Demand growth" id="gSeg"><button aria-pressed="false" data-g="3">3%</button><button aria-pressed="true" data-g="5">5%</button><button aria-pressed="false" data-g="7">7%</button></div>
+            </header>
+            <svg id="chart" aria-label="Demand and served volume, 2025 to 2038"></svg>
+            <div class="tip" id="tip" hidden></div>
+            <p class="muted small" id="chartNote"></p>
+          </div>
+        </div>
+        <div class="pane">
+          <header><h3>Terminal map</h3><div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search B4, yard, gate" aria-label="Search hotspots"></div></header>
+          <svg id="tmap" viewBox="0 0 400 260" role="img" aria-label="Top view of the terminal with clickable hotspots"></svg>
+          <div class="spots" id="spots"></div>
+          <div class="detail" id="detail"><b>Pick a hotspot</b><span class="muted">Click a dot on the map or a row in the list.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.section{padding-block:clamp(56px,7vw,100px)}
+.section h2.big{font-size:clamp(34px,4.6vw,54px);margin-bottom:10px}
+.section p.lead{color:var(--mute);max-width:64ch;margin-bottom:24px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tab{min-height:46px;padding:0 18px;border-radius:99px;border:1.5px solid var(--line);background:none;color:#fff;font-weight:500}
+.tab[aria-selected=true]{background:#fff;color:var(--navy);border-color:#fff}
+.panel[hidden]{display:none}
+.phead{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.phead h3{font-size:clamp(20px,2.2vw,26px);margin-bottom:4px}
+.phead p{color:var(--mute);font-size:14px;max-width:60ch}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.clk{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute);margin-right:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid var(--line);text-align:center;color:#fff}
+.kpi span{display:block;font-size:13px;color:#fff}
+.kpi b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi i{display:block;font-style:normal;font-size:13px;color:#fff;opacity:.85}
+.kpi i.bad{color:#fff}
+.feed{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:hidden}
+.item{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.06);font-size:13px;animation:in .45s ease-out}
+.item b{display:block;font-size:14px;font-weight:500}
+.item .dt{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+.item .dt.w{background:rgba(255,195,90,.25)}.item .dt.a{background:rgba(255,107,107,.3)}.item .dt.g{background:rgba(110,231,168,.25)}
+.item .dt i{width:8px;height:8px;border-radius:50%;background:#fff}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+</style>
+<section class="section" id="clocks">
+  <div class="wrap">
+    <h2 class="big">Three clocks, one console</h2>
+    <p class="lead">Each tab is a working screen. Press the buttons to see what the planning cell, the yard and the safety officer would see.</p>
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" id="t-berth" aria-controls="p-berth" aria-selected="true">Berth hours</button>
+      <button class="tab" role="tab" id="t-yard" aria-controls="p-yard" aria-selected="false">Yard days</button>
+      <button class="tab" role="tab" id="t-safe" aria-controls="p-safe" aria-selected="false">Safe minutes</button>
+    </div>
+    <div class="board">
+
+<style>
+.g2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){.g2{grid-template-columns:minmax(0,1fr)}}
+.gantt{position:relative;padding-left:58px}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:4px}
+.lane{position:relative;height:44px;border-top:1px dashed rgba(255,255,255,.15)}
+.lane:last-of-type{border-bottom:1px dashed rgba(255,255,255,.15)}
+.lane > span{position:absolute;left:-58px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mute);line-height:1.1}
+.lane > span b{display:block;color:#fff;font-size:14px}
+.vsl{position:absolute;top:6px;height:32px;border-radius:8px;border:0;padding:0 10px;font-size:13px;font-weight:600;color:var(--navy);background:#e9f4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;transition:left 1.3s cubic-bezier(.6,0,.2,1),width 1.3s cubic-bezier(.6,0,.2,1),background .4s}
+.vsl.idle{background:repeating-linear-gradient(135deg,#ffe2a8 0 7px,#ffc35a 7px 14px)}
+.vsl.sel{outline:2px solid var(--coral);outline-offset:2px}
+.now{position:absolute;top:22px;bottom:0;width:2px;background:var(--coral);left:58px}
+.anch{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px;color:var(--mute)}
+.anch span{padding:5px 10px;border-radius:9px;border:1px dashed var(--warn);color:#ffe2a8;transition:.6s}
+.anch span.gone{opacity:0;transform:translateX(30px)}
+.qcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.qc{border:1px solid transparent;border-radius:10px;padding:8px;background:rgba(255,255,255,.06);font-size:13px;text-align:left;color:#fff}
+.qc:hover{border-color:var(--line)}
+.qc em{font-style:normal;display:block;color:var(--mute)}
+.qc .bar{height:5px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
+.qc .bar i{display:block;height:100%;background:var(--ok);transition:width .8s}
+.qc.warn .bar i{background:var(--warn)}
+</style>
+      <div class="panel" id="p-berth" role="tabpanel" aria-labelledby="t-berth">
+        <div class="phead">
+          <div><h3>Joint berth and yard plan</h3><p>Next 36 hours on B1 to B5. Click a vessel for its call details, then run the optimiser to move calls off the crowded B3 and B4.</p></div>
+          <div class="acts"><span class="clk" id="clk1"></span><button class="btn solid sm" id="opt">Run optimiser</button><button class="btn sm" id="undo">Undo</button></div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><span>TEU per berth hour</span><b id="k-prod">68.5</b><i id="k-prod-d">2025 baseline</i></div>
+          <div class="kpi"><span>Time at berth per call</span><b id="k-bt">32.3 h</b><i id="k-bt-d">2025 baseline</i></div>
+          <div class="kpi"><span>Vessels at anchorage</span><b id="k-q">4</b><i id="k-q-d" class="bad">Queue building</i></div>
+          <div class="kpi"><span>B4 occupancy</span><b id="k-bor">74%</b><i id="k-bor-d" class="bad">2025 level</i></div>
+        </div>
+        <div class="g2">
+          <div class="pane">
+            <div class="gantt" id="gantt"><div class="axis"><span>06:00</span><span>18:00</span><span>06:00</span><span>18:00</span></div></div>
+            <div class="anch" id="anch">At anchorage:</div>
+            <div class="detail" id="vdet"><b>Click a vessel</b><span class="muted">Striped bars are idle time at berth.</span></div>
+          </div>
+          <div class="pane">
+            <h3 style="margin-bottom:8px">Quay crane sensors</h3>
+            <div class="qcs" id="qcs"></div>
+            <h3 style="margin:14px 0 8px">Planning cell log</h3>
+            <div class="feed" id="blog" style="max-height:210px"></div>
+          </div>
+        </div>
+      </div>
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.flow div{padding:10px;border-radius:12px;text-align:center;font-size:13px;background:rgba(255,255,255,.06);border:1px solid var(--line);transition:.35s}
+.flow div b{display:block;font-size:14px}
+.flow div.on{background:#fff;color:var(--navy)}
+.yard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.blk{border:1px solid transparent;border-radius:12px;padding:8px;background:rgba(255,255,255,.06);text-align:left;color:#fff}
+.blk:hover,.blk.sel{border-color:#fff}
+.blk em{font-style:normal;font-size:13px;color:var(--mute)}
+.cells{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:6px}
+.cells i{aspect-ratio:2.4/1;border-radius:2px;background:rgba(255,255,255,.14);transition:background .4s}
+.cells i.h{background:rgba(255,255,255,.32)}
+.cells i.r{background:var(--ok)}
+.cells i.p{background:var(--coral)}
+.gates{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:8px}
+.gates button{min-height:36px;border-radius:8px;border:1px solid transparent;background:rgba(255,255,255,.08);font-size:13px;color:var(--mute)}
+.gates button.ocr{background:rgba(255,255,255,.24);color:#fff}
+.gates button.busy{border-color:var(--coral);color:#fff}
+@media(max-width:600px){.yard{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+      <div class="panel" id="p-yard" role="tabpanel" aria-labelledby="t-yard" hidden>
+        <div class="phead">
+          <div><h3>Pickup ready alerts</h3><p>When customs releases a box through CEISA and NLE, the trucker is told it is ready. Click a block to filter the feed, or click a gate lane to toggle OCR.</p></div>
+          <div class="acts"><span class="clk" id="clk2"></span><button class="btn solid sm" id="rel">Release a box</button><button class="btn sm" id="live" aria-pressed="true">Pause feed</button></div>
+        </div>
+        <div class="flow" id="flow"><div><b>SPPB issued</b>Customs</div><div><b>Data on NLE</b>Release feed</div><div><b>Box located</b>Yard block</div><div><b>Trucker alerted</b>Pickup ready</div></div>
+        <div class="kpis">
+          <div class="kpi"><span>Dwell time</span><b>2.96 d</b><i>Target 2.90 d, full plan</i></div>
+          <div class="kpi"><span>Pickup alerts sent</span><b id="k-al">0</b><i>This shift</i></div>
+          <div class="kpi"><span>OCR lanes</span><b id="k-ocr">2 of 10</b><i id="k-ocr-d">Today's gate</i></div>
+          <div class="kpi"><span>Truck turnaround</span><b id="k-tt">65 min</b><i>Held ≤ 66 min</i></div>
+        </div>
+        <div class="g2">
+          <div class="pane"><h3 style="margin-bottom:8px">Import yard <span class="muted small" id="blkF">all blocks</span></h3><div class="yard" id="yard"></div><h3 style="margin:12px 0 0">Gate lanes</h3><div class="gates" id="gates"></div></div>
+          <div class="pane"><h3 style="margin-bottom:8px">Release feed</h3><div class="feed" id="yfeed" style="max-height:360px"></div></div>
+        </div>
+      </div>
+
+<style>
+.quay{border-radius:12px;overflow:hidden;background:#1d5a8e}
+.quay svg{display:block;width:100%}
+.quay .zone{cursor:pointer}
+.roster{display:flex;flex-direction:column;gap:6px}
+.roster > button{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:10px;align-items:center;border:0;background:rgba(255,255,255,.05);border-radius:10px;padding:8px 10px;font-size:13px;text-align:left;color:#fff}
+.roster .bar{height:7px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden}
+.roster .bar i{display:block;height:100%;border-radius:7px;transition:width .6s}
+.permits{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.permits button{font-size:13px;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:none;color:#fff}
+.permits button.ok{border-color:var(--ok)}.permits button.wait{border-color:var(--warn);color:#ffe2a8}
+</style>
+      <div class="panel" id="p-safe" role="tabpanel" aria-labelledby="t-safe" hidden>
+        <div class="phead">
+          <div><h3>Worker protection</h3><p>Proximity alerts, fatigue rosters and digital permits go live before any pace increase. Click a worker zone to move it, rotate a tired operator, or approve a pending permit.</p></div>
+          <div class="acts"><span class="clk" id="clk3"></span><button class="btn solid sm" id="haz">Trigger a near miss</button></div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><span>LTIFR, 3 year rolling</span><b>1.71</b><i class="bad">2023 to 2025</i></div>
+          <div class="kpi"><span>SMK3 audit score</span><b>78%</b><i>Target ≥ 85%</i></div>
+          <div class="kpi"><span>Proximity alerts</span><b id="k-px">0</b><i>Auto slow down sent</i></div>
+          <div class="kpi"><span>Permits approved</span><b id="k-pc">3 of 4</b><i>Target ≥ 95% compliance</i></div>
+        </div>
+        <div class="g2">
+          <div class="pane"><div class="quay"><svg id="qmap" viewBox="0 0 800 420" aria-label="Quay map with moving vehicles and worker zones"></svg></div><p class="muted small" style="margin-top:6px">Orange ring: lashing crew zone. Click a yard lane to move the crew there.</p></div>
+          <div class="pane">
+            <h3 style="margin-bottom:8px">Safety alerts</h3><div class="feed" id="sfeed" style="max-height:170px"></div>
+            <h3 style="margin:12px 0 8px">Fatigue roster</h3><div class="roster" id="roster"></div>
+            <div class="permits" id="permits"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="muted small" style="margin-top:10px">Vessel names, container numbers, consignees, operators and live events are sample data. Baselines, targets and money figures come from the TIME-TO-TEU proposal.</p>
+  </div>
+</section>
+
+<style>
+.decide{background:linear-gradient(180deg,var(--night),#0b2f55)}
+.d2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,4vw,56px);padding-top:8px}
+@media(max-width:900px){.d2{grid-template-columns:minmax(0,1fr)}}
+.dk{font-size:13px;color:var(--mute);margin-bottom:6px}
+.dh{font-size:clamp(24px,2.6vw,30px);margin-bottom:18px}
+.cond{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:16px 0;border:0;border-bottom:1px solid rgba(255,255,255,.18);background:none;color:#fff;text-align:left;cursor:pointer}
+.cond:first-of-type{border-top:1px solid rgba(255,255,255,.18)}
+.cond .n{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cond b{display:block;font-weight:500;font-size:16px}
+.cond small{color:var(--mute);font-size:13px}
+.cond .st{font-size:13px;padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.35);color:var(--mute);white-space:nowrap;transition:.25s}
+.cond[aria-pressed=true] b{color:#fff}
+.cond b{transition:color .3s}.cond[aria-pressed=false] b{color:rgba(255,255,255,.7)}
+.ck{width:34px;height:34px}
+.ck svg{width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ck circle{stroke:rgba(255,255,255,.3);stroke-width:1.5;transition:stroke .3s,fill .3s}
+.ck path{stroke:var(--navy);stroke-width:2.6;stroke-dasharray:16;stroke-dashoffset:16;transition:stroke-dashoffset .45s .1s cubic-bezier(.6,0,.2,1)}
+.cond[aria-pressed=true] .ck circle{stroke:#fff;fill:#fff}
+.cond[aria-pressed=true] .ck path{stroke-dashoffset:0}
+.cond[aria-pressed=true]{animation:flash .5s}
+@keyframes flash{30%{background:rgba(255,255,255,.08)}}
+.cond:hover b{color:#fff}
+.outcome{margin-top:22px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:baseline}
+.outcome .big{font-size:clamp(44px,5vw,64px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.outcome b{display:block;font-size:18px}
+.outcome span{color:var(--mute);font-size:14px}
+.outcome.go .big{color:var(--coral);position:relative}
+.outcome .big{position:relative}
+.outcome.go .big::after,.outcome.go .big::before{content:"";position:absolute;left:50%;top:50%;width:120%;aspect-ratio:1;border-radius:50%;border:2px solid var(--coral);transform:translate(-50%,-50%) scale(.3);opacity:0;animation:rip 1.6s ease-out 2}
+.outcome.go .big::before{animation-delay:.4s}
+@keyframes rip{20%{opacity:.8}to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.outcome .big{transition:color .3s}
+.vhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.vnum{font-size:clamp(52px,7vw,88px);font-weight:700;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.vnum.neg{color:var(--bad)}
+.tank{position:relative;height:clamp(200px,22vw,260px);border-radius:24px;overflow:hidden;background:rgba(0,15,35,.35);border:1px solid rgba(255,255,255,.14)}
+.tin{position:relative;z-index:1;padding:22px 26px}
+.water{position:absolute;left:0;width:200%;bottom:0;height:60%;transition:height 1s cubic-bezier(.3,1.2,.4,1)}
+.water .w1{fill:rgba(43,114,174,.55);animation:surf 7s linear infinite}
+.water .w2{fill:rgba(120,190,240,.22);animation:surf 11s linear infinite reverse}
+.vsub{color:var(--mute);font-size:14px;margin-top:6px}
+.scen{display:flex;flex-wrap:wrap;gap:0 18px;border-bottom:1px solid rgba(255,255,255,.18);margin:20px 0 6px}
+.scen button{border:0;background:none;color:var(--mute);padding:10px 0;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.scen button[aria-pressed=true]{color:#fff;border-color:var(--coral)}
+#ev{display:block;width:100%;height:220px;touch-action:none;cursor:ew-resize}
+.sl2{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute)}
+.range{-webkit-appearance:none;appearance:none;flex:1;height:2px;background:rgba(255,255,255,.4);outline:none;margin:16px 0}
+.range::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--coral);cursor:grab}
+.range::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--coral);cursor:grab}
+.range:disabled{opacity:.3}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid rgba(255,255,255,.18);margin-top:6px}
+.facts div{padding:14px 0;font-size:13px;color:var(--mute)}
+.facts div+div{padding-left:16px;border-left:1px solid rgba(255,255,255,.18)}
+.facts b{display:block;font-size:24px;color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+</style>
+<section class="section decide" id="decide">
+  <div class="wrap">
+    <h2 class="big">Decide like the board</h2>
+    <p class="lead">Tick the gate. Slide the gain.</p>
+    <div class="d2">
+      <div>
+        <h3 class="dh">Gate 0: buy the digital layer?</h3>
+        <div id="conds">
+          <button class="cond" aria-pressed="false"><span><b>Gain of at least 7%</b></span><span class="ck"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5"/><path d="M7 12.5l3.2 3.2L17 9"/></svg></span></button>
+          <button class="cond" aria-pressed="false"><span><b>90% of freed capacity sold</b></span><span class="ck"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5"/><path d="M7 12.5l3.2 3.2L17 9"/></svg></span></button>
+          <button class="cond" aria-pressed="false"><span><b>Positive incremental NPV</b></span><span class="ck"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5"/><path d="M7 12.5l3.2 3.2L17 9"/></svg></span></button>
+        </div>
+        <div class="outcome" id="outcome"></div>
+      </div>
+      <div>
+        <div class="tank" id="tank"><svg class="water" id="water" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true"><path class="w1" d="M0 30 Q150 0 300 30 T600 30 T900 30 T1200 30 T1500 30 T1800 30 T2100 30 T2400 30 V400 H0Z"/><path class="w2" d="M0 40 Q200 15 400 40 T800 40 T1200 40 T1600 40 T2000 40 T2400 40 V400 H0Z"/></svg><div class="tin"><p class="dk">NPV</p><div class="vnum" id="npv">Rp186 bn</div></div></div>
+        <div class="scen" id="opts">
+          <button aria-pressed="false" data-o="0">Stage 1 only</button>
+          <button aria-pressed="true" data-o="1">Full plan</button>
+          <button aria-pressed="false" data-o="2">Berth windows</button>
+          <button aria-pressed="false" data-o="3">Windows and KSOP</button>
+        </div>
+        <div class="sl2" id="slw"><span>Gain</span><input class="range" type="range" id="gain" min="4.1" max="9" step="0.1" value="7" aria-label="Productivity gain in percent"><b id="gainL" style="color:#fff;min-width:44px;text-align:right">7.0%</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.voyage{position:relative;border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#0f4c80 0%,#0b3561 55%,#082847 100%);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,10,30,.45)}
+.vtop{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:18px 22px 0;position:relative}
+.vtop .prog{flex:1 1 260px;max-width:420px}
+.vtop .prog span{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:6px}
+.vtop .prog b{color:#fff}
+.bar2{height:10px;border-radius:10px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar2 i{display:block;height:100%;width:0;border-radius:10px;background:linear-gradient(90deg,#ff7a45,#ffc35a);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.route{position:relative;overflow-x:auto}
+#rsvg{display:block;width:100%;min-width:720px;height:auto}
+#rsvg .lane{fill:none;stroke:rgba(255,255,255,.28);stroke-width:3;stroke-dasharray:2 12;stroke-linecap:round;animation:lane 2s linear infinite}
+@keyframes lane{to{stroke-dashoffset:-28}}
+#rsvg .done{fill:none;stroke:#ff7a45;stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset 1.6s cubic-bezier(.6,0,.2,1)}
+#rsvg .buoy{cursor:pointer;outline:none}
+#rsvg .buoy .ring{fill:none;stroke:#fff;stroke-opacity:.5;animation:ripple 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ripple{from{transform:scale(.6);opacity:1}to{transform:scale(2.2);opacity:0}}
+#rsvg .buoy .core{fill:#0a2b4d;stroke:#fff;stroke-width:3;transition:fill .4s}
+#rsvg .buoy.past .core{fill:#ff7a45}
+#rsvg .buoy.cur .core{fill:#fff}
+#rsvg .buoy:focus-visible .core{stroke:#ffc35a}
+#rsvg .bl{fill:#fff;font:600 17px Poppins,sans-serif}
+#rsvg .bd{fill:#cfe3f3;font:400 13px Poppins,sans-serif}
+#vship{transition:transform 1.6s cubic-bezier(.6,0,.2,1)}
+#vship .hull{animation:rock 3.5s ease-in-out infinite;transform-origin:0 0}
+.vcard{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;padding:0 22px 22px;position:relative}
+@media(max-width:820px){.vcard{grid-template-columns:minmax(0,1fr)}}
+.vinfo{padding:20px;border-radius:20px;background:rgba(255,255,255,.08);border:1px solid var(--line);animation:in .5s ease-out}
+.vinfo em{font-style:normal;color:#ffc35a;font-weight:600;font-size:14px}
+.vinfo h3{font-size:clamp(26px,3vw,36px);margin:4px 0 10px}
+.vinfo p{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chips span{font-size:13px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid var(--line)}
+.out{margin-top:10px;padding:12px 14px;border-radius:14px;font-size:14px}
+.out.p{background:rgba(110,231,168,.15)}.out.f{background:rgba(255,195,90,.14)}
+.out b{display:block}
+.vstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.vstats div{padding:16px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid var(--line);text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.vstats span{font-size:13px;color:#fff;opacity:.85}
+.vstats b{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:700;font-variant-numeric:tabular-nums}
+.vctl{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:900px){.road{grid-template-columns:minmax(0,1fr)}}
+footer{position:relative;padding-top:clamp(120px,14vw,200px);background:linear-gradient(180deg,rgba(7,31,59,0) 0%,#0f3c66 60%,#174f84 100%)}
+#roadmap .wrap{position:relative;z-index:1}
+.deco{position:absolute;left:0;right:0;bottom:0;height:calc(100% + 520px);pointer-events:none;z-index:0;overflow:hidden}
+.dc{position:absolute;height:auto;animation:drift2 9s ease-in-out infinite alternate}
+@keyframes drift2{to{transform:translateY(-10px) rotate(4deg)}}
+.a1{left:2%;top:4%;width:clamp(90px,11vw,170px);rotate:-18deg;opacity:.9}
+.a2{left:22%;bottom:170px;width:clamp(60px,6vw,96px);rotate:20deg;animation-delay:-3s}
+.a3{left:-1%;bottom:46px;width:clamp(150px,19vw,280px);animation:none}
+.b1{right:0;top:0;width:clamp(70px,8vw,120px);animation-delay:-2s;opacity:.9}
+.b2{right:24%;bottom:150px;width:clamp(60px,6.5vw,104px);rotate:-25deg;animation-delay:-5s}
+.b3{right:3%;top:56%;width:clamp(36px,3.6vw,56px);rotate:30deg;animation-delay:-1s}
+.b4{right:-1%;bottom:46px;width:clamp(170px,22vw,320px);animation:none}
+.fbar{position:relative;z-index:2;margin-top:0;padding:18px max(4vw,16px);text-align:center;font-size:15px;font-weight:500;color:#fff;background:rgba(7,31,59,.72);border-top:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;align-items:flex-end}
+footer h2{font-size:clamp(28px,4vw,42px);font-style:italic}
+footer ul{list-style:none;padding:0;margin:10px 0 0;color:var(--mute)}
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(3,15,30,.6);padding:16px}
+.modal[hidden]{display:none}
+.modal .box{width:min(440px,100%);padding:24px;border-radius:22px;background:#103e6c;border:1px solid var(--line)}
+.roles{display:grid;gap:8px;margin:16px 0}
+.roles button{text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff}
+.roles button b{display:block}
+.roles button span{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:12px 18px;border-radius:14px;background:#fff;color:var(--navy);font-weight:500;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:in .3s}
+.toast[hidden]{display:none}
+</style>
+<section class="section" id="roadmap">
+  <div class="wrap">
+    <h2 class="big">Capital follows measured gains</h2>
+    <p class="lead">Sail the plan. Each buoy is a decision point; capital is released only when the ship clears it.</p>
+    <div class="voyage" id="voyage">
+      <div class="vtop">
+        <div class="prog"><span>Capital spent to date, nominal<b id="capT">Rp47.6 bn</b></span><div class="bar2"><i id="capB"></i></div></div>
+        <div class="vctl"><button class="btn sm" id="vPrev" aria-label="Previous milestone">Back</button><button class="btn solid sm" id="vPlay">Sail the roadmap</button><button class="btn sm" id="vNext" aria-label="Next milestone">Next</button></div>
+      </div>
+      <div class="route"><svg id="rsvg" viewBox="0 0 1200 250" role="group" aria-label="Roadmap route with five milestones"></svg></div>
+      <div class="vcard" id="vcard"></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="deco" aria-hidden="true">
+    <img class="dc a1" src="d2.webp" alt=""><img class="dc a2" src="d6.webp" alt=""><img class="dc a3" src="d7.webp" alt="">
+    <img class="dc b1" src="d1.webp" alt=""><img class="dc b2" src="d5.webp" alt=""><img class="dc b3" src="d3.webp" alt=""><img class="dc b4" src="d4.webp" alt="">
+  </div>
+  <div class="fbar">The Dreamwavers | Indonesia Ocean Expo 2027</div>
+</footer>
+
+<div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mh"><h3 id="mh" style="font-size:22px">Log in as</h3><p class="muted small">Demo roles only. Each opens the screen that role uses first.</p><div class="roles" id="roles"><button data-r="berth"><b>Berth planner</b><span>Planning cell, B1 to B5 schedule</span></button><button data-r="yard"><b>Yard controller</b><span>Release feed and gate lanes</span></button><button data-r="safe"><b>Safety officer</b><span>Proximity, fatigue and permits</span></button><button data-r="board"><b>Board member</b><span>Gate decisions and NPV</span></button></div><button class="btn sm" id="mClose">Cancel</button></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)};
+
+/* ---- simulated clock ---- */
+let minutes=6*60;
+const stamp=()=>{const m=minutes%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const clk=()=>'Day '+(1+Math.floor(minutes/1440))+' · '+stamp();
+const add=(el,kind,title,body,max=6)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<span class="dt ${kind}"><i></i></span><span><b>${esc(title)}</b><span class="muted">${stamp()} · ${esc(body)}</span></span>`;el.prepend(d);while(el.children.length>max)el.lastChild.remove()};
+let unread=0;const notify=(kind,title,body)=>{add($('#nfeed'),kind,title,body,6);unread++;$('#bellN').textContent=unread;$('#bellN').hidden=false};
+
+/* ---- nav ---- */
+addEventListener('scroll',()=>$('#nav').classList.toggle('solid',scrollY>40),{passive:true});
+$('#bell').addEventListener('click',e=>{const d=$('#drop');d.hidden=!d.hidden;e.currentTarget.setAttribute('aria-expanded',!d.hidden)});
+$('#clearN').addEventListener('click',()=>{unread=0;$('#bellN').hidden=true});
+document.addEventListener('click',e=>{if(!e.target.closest('#drop,#bell'))$('#drop').hidden=true});
+const modal=$('#modal');
+$('#roleBtn').addEventListener('click',()=>{modal.hidden=false;$('#roles button').focus()});
+$('#mClose').addEventListener('click',()=>modal.hidden=true);
+modal.addEventListener('click',e=>{if(e.target===modal)modal.hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape'){modal.hidden=true;$('#drop').hidden=true}});
+$$('#roles button').forEach(b=>b.addEventListener('click',()=>{const r=b.dataset.r;modal.hidden=true;$('#roleBtn').textContent=b.querySelector('b').textContent;
+  if(r==='board')$('#decide').scrollIntoView();else{show(r);$('#clocks').scrollIntoView()}toast('Signed in as '+b.querySelector('b').textContent+' (demo)')}));
+
+/* ---- hero: water shader ---- */
+const cv=$('#sea');let gl=null;try{gl=cv.getContext('webgl',{antialias:false})}catch(e){}
+let mx=.5,my=.5;
+if(gl){
+ const vs='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+ const fs=`precision mediump float;uniform vec2 R;uniform float T;uniform vec2 M;
+ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+ void main(){vec2 uv=gl_FragCoord.xy/R;vec2 p=gl_FragCoord.xy/R.y;float t=T;
+  vec3 col=mix(vec3(.04,.18,.33),vec3(.17,.45,.68),pow(uv.y,1.3));
+  vec2 q=p*3.;float c=0.;for(int i=0;i<3;i++){q+=vec2(sin(q.y*1.6+t*.5+float(i)),cos(q.x*1.4-t*.4+float(i)*1.7))*.42;c+=.06/length(fract(q)-.5);}
+  col+=vec3(.25,.5,.7)*smoothstep(.9,2.2,c*.25)*.04*uv.y;col*=.96+.08*n(p*2.5+vec2(t*.05,0.));
+  float r=0.;for(int i=0;i<5;i++){float fi=float(i);float x=uv.x+(1.-uv.y)*(.18+fi*.05)+sin(t*.3+fi*2.)*.04;r+=smoothstep(.035,0.,abs(fract(x*1.6+fi*.21)-.5)-.01);}
+  
+  vec2 m=(M-uv)*vec2(R.x/R.y,1.);col+=vec3(.2,.45,.7)*.06*exp(-dot(m,m)*6.);
+  gl_FragColor=vec4(col,1.);}`;
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);
+ if(gl.getProgramParameter(pr,gl.LINK_STATUS)){gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const l=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+  const uR=gl.getUniformLocation(pr,'R'),uT=gl.getUniformLocation(pr,'T'),uM=gl.getUniformLocation(pr,'M');
+  const size=()=>{const s=Math.min(1,800/Math.max(cv.clientWidth,1))*Math.min(devicePixelRatio,1.5);cv.width=Math.max(1,Math.round(cv.clientWidth*s));cv.height=Math.max(1,Math.round(cv.clientHeight*s));gl.viewport(0,0,cv.width,cv.height)};
+  size();addEventListener('resize',size);let vis=true;const t0=performance.now();
+  const heroObs=new IntersectionObserver(es=>{vis=es[0].isIntersecting;if(vis&&!reduce)requestAnimationFrame(fr)});heroObs.observe($('.hero'));
+  const fr=now=>{gl.uniform2f(uR,cv.width,cv.height);gl.uniform1f(uT,reduce?8:(now-t0)/1000);gl.uniform2f(uM,mx,my);gl.drawArrays(gl.TRIANGLES,0,3);if(vis&&!reduce)requestAnimationFrame(fr)};requestAnimationFrame(fr)}
+}
+$('.hero').addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mx=(e.clientX-r.left)/r.width;my=1-(e.clientY-r.top)/r.height},{passive:true});
+const pop=(x,y,txt)=>{const d=document.createElement('div');d.className='caught';d.textContent=txt;d.style.left=x+'px';d.style.top=y+'px';$('.hero').appendChild(d);setTimeout(()=>d.remove(),2800)};
+$('#ship').addEventListener('click',e=>{const r=$('.hero').getBoundingClientRect();pop(e.clientX-r.left,e.clientY-r.top,'MV Arafura Star · 2,200 TEU · berth window B2 06:00');});
+$$('.whale').forEach(f=>f.addEventListener('click',e=>{const r=$('.hero').getBoundingClientRect();pop(e.clientX-r.left,e.clientY-r.top,f.dataset.fact)}));
+
+/* ---- overview: plan switch and cards ---- */
+const plans=[{vol:2.08,volD:'Sustainable limit at 24 h',prod:68.5,prodD:'2025 level',npv:0,npvD:'Baseline'},{vol:2.14,volD:'+52k TEU a year',prod:70.2,prodD:'from 68.5 in 2025',npv:144,npvD:'CAPEX Rp20 bn'},{vol:2.23,volD:'+146k TEU a year',prod:73.3,prodD:'+7.0% gain',npv:186,npvD:'CAPEX Rp217 bn'}];
+let plan=1,growth=5,metric='vol';
+let prevP=plans[1];const tween=(el,a,b,dec,pre,suf)=>{if(reduce){el.innerHTML=pre+b.toFixed(dec)+suf;return}const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/900),e=1-(1-k)**3;el.innerHTML=pre+(a+(b-a)*e).toFixed(dec)+suf;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+const setCards=()=>{const p=plans[plan],q=prevP;prevP=p;tween($('#c-vol'),q.vol,p.vol,2,'','<small>M TEU</small>');$('#c-vol-d').textContent=p.volD;tween($('#c-prod'),q.prod,p.prod,1,'','<small>TEU/h</small>');$('#c-prod-d').textContent=p.prodD;tween($('#c-npv'),q.npv,p.npv,0,'Rp','<small>bn</small>');$('#c-npv-d').textContent=p.npvD};
+$$('#planSeg button').forEach(b=>b.addEventListener('click',()=>{plan=+b.dataset.p;$$('#planSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));setCards();draw()}));
+$$('#gSeg button').forEach(b=>b.addEventListener('click',()=>{growth=+b.dataset.g;$$('#gSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()}));
+$$('#cards .card').forEach(c=>c.addEventListener('click',()=>{metric=c.dataset.m;$$('#cards .card').forEach(x=>x.setAttribute('aria-pressed',x===c));draw()}));
+const show2={dem:true,cap:true};
+$$('#legend button').forEach(b=>b.addEventListener('click',()=>{show2[b.dataset.s]=!show2[b.dataset.s];b.setAttribute('aria-pressed',show2[b.dataset.s]);draw()}));
+
+/* chart data from Table D1 and D2 */
+const years=Array.from({length:14},(_,i)=>2025+i);
+const served=[[2.02,2.06,2.08,2.08,2.08,2.08,2.08,2.08,2.08,2.08,2.08,2.08,2.08,2.08],[2.02,2.06,2.11,2.14,2.14,2.14,2.14,2.14,2.14,2.14,2.14,2.14,2.14,2.14],[2.02,2.06,2.11,2.14,2.18,2.21,2.23,2.23,2.23,2.23,2.23,2.23,2.23,2.23]];
+const prodS=[[68.5,68.5,68.5,68.5,68.5,68.5,68.5,68.5,68.5,68.5,68.5,68.5,68.5,68.5],[68.5,68.5,69.5,70.2,70.2,70.2,70.2,70.2,70.2,70.2,70.2,70.2,70.2,70.2],[68.5,68.5,69.5,70.2,71.4,72.6,73.3,73.3,73.3,73.3,73.3,73.3,73.3,73.3]];
+const fcf=[null,[-7.9,25.4,26.0,26.6,27.2,27.9,25.7,29.2,29.9,30.6,31.3,34.2],[-9.6,-20.1,-46.7,-0.8,42.8,79.1,47.3,83.2,85.0,86.9,88.7,126.0]];
+const svg=$('#chart'),tip=$('#tip');
+function draw(){const W=svg.clientWidth||600,H=240,pl=44,pr=12,pt=14,pb=28;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  let series=[],yMin,yMax,xs,fmt,title,note;
+  if(metric==='vol'){xs=years;const dem=years.map(y=>2.02*Math.pow(1+growth/100,y-2025));series=[];if(show2.dem)series.push({k:'Demand',c:'#fff',v:dem,dash:'5 5'});if(show2.cap)series.push({k:'Served',c:'#ff7a45',v:served[plan]});yMin=1.9;yMax=Math.max(2.4,...dem)+.1;fmt=v=>v.toFixed(2)+' M';title='Demand against volume served';const gap=dem[6]-served[plan][6];note=`At ${growth}% growth, ${gap.toFixed(2)} M TEU of 2031 demand cannot be served. NPV is the same at 3%, 5% and 7% because demand passes capacity from 2027.`}
+  else if(metric==='prod'){xs=years;series=[{k:'TEU per berth hour',c:'#ff7a45',v:prodS[plan]},{k:'2025 level',c:'#fff',v:years.map(()=>68.5),dash:'5 5'}];yMin=66;yMax=75;fmt=v=>v.toFixed(1);title='TEU per berth hour';note='Stage 1 adds about 2.5%; both stages add 7.0% (planning 3.1, idle time 2.5, crane availability 2.3, less 0.9 overlap).'}
+  else{xs=years.slice(2);const f=fcf[plan]||xs.map(()=>0);let cum=0;const c=f.map(v=>cum+=v);series=[{k:'Free cash flow',c:'#fff',v:f,bars:true},{k:'Cumulative',c:'#ff7a45',v:c}];yMin=Math.min(-80,...c,...f);yMax=Math.max(60,...c)*1.08;fmt=v=>'Rp'+v.toFixed(1)+' bn';title='Incremental free cash flow, Rp bn nominal';note=plan===0?'Doing nothing has no incremental cash flow.':plan===1?'Stage 1 pays back in 1.3 years.':'Full plan pays back in 5.4 years; CAPEX is paid in tranches after each gate.'}
+  $('#chartTitle').textContent=title;$('#chartNote').textContent=note;$('#legend').style.display=metric==='vol'?'':'none';$('#gSeg').style.display=metric==='vol'?'':'none';
+  const X=i=>pl+i*(W-pl-pr)/(xs.length-1),Y=v=>pt+(1-(v-yMin)/(yMax-yMin))*(H-pt-pb);
+  let o='';const ticks=5;for(let k=0;k<=ticks;k++){const v=yMin+(yMax-yMin)*k/ticks;o+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(255,255,255,.12)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#cfe3f3">${metric==='npv'?Math.round(v):v.toFixed(metric==='prod'?0:1)}</text>`}
+  xs.forEach((y,i)=>{if(i%2===0||xs.length<13)o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="#cfe3f3">${y}</text>`});
+  series.forEach(s=>{if(s.bars){const bw=(W-pl-pr)/xs.length*.5;s.v.forEach((v,i)=>{const y0=Y(0),y1=Y(v);o+=`<rect x="${X(i)-bw/2}" y="${Math.min(y0,y1)}" width="${bw}" height="${Math.abs(y1-y0)}" rx="3" fill="${v<0?'#ff6b6b':'rgba(255,255,255,.55)'}"/>`})}
+    else{const d=s.v.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');o+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.5" ${s.dash?`stroke-dasharray="${s.dash}"`:''} class="ln"/>`;if(!s.dash)o+=`<path d="${d} L${X(s.v.length-1)} ${Y(yMin)} L${X(0)} ${Y(yMin)}Z" fill="${s.c}" opacity=".12"/>`}});
+  o+=`<line id="cross" y1="${pt}" y2="${H-pb}" stroke="#fff" stroke-opacity=".5" visibility="hidden"/>`;
+  svg.innerHTML=o;
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect();const x=(e.clientX-r.left)*W/r.width;const i=Math.max(0,Math.min(xs.length-1,Math.round((x-pl)/((W-pl-pr)/(xs.length-1)))));const cr=$('#cross');cr.setAttribute('x1',X(i));cr.setAttribute('x2',X(i));cr.setAttribute('visibility','visible');
+    tip.hidden=false;tip.style.left=(X(i)*r.width/W+16)+'px';tip.style.top=(r.top-svg.parentElement.getBoundingClientRect().top+60)+'px';tip.innerHTML=`<b>${xs[i]}</b><br>`+series.map(s=>`${esc(s.k)}: ${fmt(s.v[i])}`).join('<br>')};
+  svg.onpointerleave=()=>{tip.hidden=true;const cr=$('#cross');if(cr)cr.setAttribute('visibility','hidden')};
+  if(!reduce)$$('#chart .ln').forEach(p=>{const L=p.getTotalLength();p.style.strokeDasharray=p.getAttribute('stroke-dasharray')||L;if(!p.getAttribute('stroke-dasharray')){p.style.strokeDashoffset=L;p.getBoundingClientRect();p.style.transition='stroke-dashoffset 1s ease-out';p.style.strokeDashoffset=0}})}
+const chartRO=new ResizeObserver(draw);chartRO.observe(svg);
+
+/* ---- terminal map hotspots (casebook facts) ---- */
+const spots=[
+ {id:'B1',x:70,y:58,lv:'l',t:'Berth B1',s:'63.1% occupancy',d:'Below the busiest berths; the planning cell moves calls here first.'},
+ {id:'B2',x:140,y:58,lv:'l',t:'Berth B2',s:'61.6% occupancy',d:'Spare berth hours that today\'s first come, first served queue leaves unused.'},
+ {id:'B3',x:210,y:58,lv:'h',t:'Berth B3',s:'73.0% occupancy',d:'Part of the B3 to B5 cluster that peaks above 90%. 2 QC and 4 MHC.'},
+ {id:'B4',x:280,y:58,lv:'h',t:'Berth B4',s:'74.3% occupancy',d:'Busiest berth in 2025. Its peaks drive vessel waiting.'},
+ {id:'B5',x:350,y:58,lv:'m',t:'Berth B5',s:'Drafts up to 10 m',d:'Not interchangeable with B1 to B4 for deep vessels, so the five berths do not act as one queue.'},
+ {id:'Yard',x:200,y:150,lv:'m',t:'Container yard',s:'42 ha',d:'Holds 2.21 M TEU at 85% peak occupancy, so the quay binds first. 36 h of dwell after clearance.'},
+ {id:'Gate',x:200,y:232,lv:'m',t:'Gate complex',s:'10 lanes, OCR on 2',d:'Truck turnaround 65 minutes today; 2 more OCR lanes come with Stage 2.'},
+ {id:'K3',x:330,y:150,lv:'h',t:'Safety hotspot',s:'Risk score 16',d:'Collision and fatigue both score 16. Lost time injuries rose from 2 to 8 in 2025.'}];
+const tm=$('#tmap');
+tm.innerHTML=`<rect width="400" height="40" fill="#2b72ae"/><path d="M0 40h400" stroke="#cfe3f3" stroke-width="2"/>
+${[0,1,2,3,4].map(i=>`<rect x="${40+i*70}" y="44" width="60" height="28" rx="3" fill="#1d5a8e" stroke="rgba(255,255,255,.25)"/><rect x="${58+i*70}" y="8" width="24" height="10" rx="2" fill="rgba(255,255,255,.5)"><animate attributeName="x" values="${46+i*70};${70+i*70};${46+i*70}" dur="${9+i}s" repeatCount="indefinite"/></rect>`).join('')}
+${Array.from({length:4},(_,r)=>Array.from({length:8},(_,c)=>`<rect x="${30+c*44}" y="${98+r*26}" width="38" height="18" rx="2" fill="rgba(255,255,255,${.1+((r+c)%3)*.06})"/>`).join('')).join('')}
+${Array.from({length:10},(_,i)=>`<rect x="${110+i*18}" y="222" width="12" height="22" rx="2" fill="${i<2?'rgba(255,255,255,.6)':'rgba(255,255,255,.2)'}"/>`).join('')}
+${spots.map(s=>`<g class="hs" data-id="${s.id}" tabindex="0" role="button" aria-label="${s.t}"><circle class="p" cx="${s.x}" cy="${s.y}" r="6" fill="${s.lv==='h'?'#ff6b6b':s.lv==='m'?'#ffc35a':'#6ee7a8'}"/><circle class="c" cx="${s.x}" cy="${s.y}" r="6" fill="${s.lv==='h'?'#ff6b6b':s.lv==='m'?'#ffc35a':'#6ee7a8'}" stroke="#0a2b4d" stroke-width="2"/></g>`).join('')}`;
+const renderSpots=f=>{$('#spots').innerHTML=spots.filter(s=>!f||(s.id+' '+s.t+' '+s.s).toLowerCase().includes(f)).map(s=>`<button class="spot" data-id="${s.id}"><em>${s.id}</em><span><b style="color:#fff;font-weight:500;padding:0;background:none">${s.t}</b><br>${s.s}</span><b class="lv-${s.lv}">${s.lv==='h'?'High':s.lv==='m'?'Watch':'OK'}</b></button>`).join('')||'<p class="muted small">No hotspot matches.</p>';$$('#spots .spot').forEach(b=>b.addEventListener('click',()=>pick(b.dataset.id)))};
+const pick=id=>{const s=spots.find(x=>x.id===id);$$('#tmap .hs').forEach(g=>g.classList.toggle('sel',g.dataset.id===id));$$('#spots .spot').forEach(b=>b.classList.toggle('sel',b.dataset.id===id));$('#detail').innerHTML=`<b>${esc(s.t)} · ${esc(s.s)}</b><span class="muted">${esc(s.d)}</span>`};
+renderSpots('');
+$$('#tmap .hs').forEach(g=>{g.addEventListener('click',()=>pick(g.dataset.id));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(g.dataset.id)}})});
+$('#q').addEventListener('input',e=>{const f=e.target.value.trim().toLowerCase();renderSpots(f);$$('#tmap .hs').forEach(g=>{const s=spots.find(x=>x.id===g.dataset.id);g.style.opacity=!f||(s.id+' '+s.t+' '+s.s).toLowerCase().includes(f)?1:.2})});
+pick('B4');
+
+/* ---- tabs ---- */
+const tabs=$$('#tabs .tab');
+function show(id){tabs.forEach(t=>{const on=t.id==='t-'+id;t.setAttribute('aria-selected',on);$('#'+t.getAttribute('aria-controls')).hidden=!on})}
+tabs.forEach(t=>t.addEventListener('click',()=>show(t.id.slice(2))));
+$('#tabs').addEventListener('keydown',e=>{if(!/Arrow(Left|Right)/.test(e.key))return;const i=tabs.findIndex(t=>t.getAttribute('aria-selected')==='true');const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();n.click()});
+
+/* ---- berth panel ---- */
+const H=36;
+const berths=[['B1','14.5 m'],['B2','14.5 m'],['B3','14.5 m'],['B4','14.5 m'],['B5','≤10 m']];
+const calls=[['MV Selat Bali',0,2,22,0,0,2,21,1850],['MV Arafura Star',1,14,18,0,1,1,17,2200],['MV Banda Spirit',2,0,26,3,2,0,24,2400],['MV Karimata Bay',2,27,9,0,1,19,10,900],['MV Lombok Pride',3,0,30,4,3,0,27,2600],['MV Natuna Link',3,31,5,0,0,24,11,1100],['MV Sunda Pearl',4,3,20,2,4,3,18,1300],['MV Sabang Express',4,24,12,0,4,22,12,800]];
+const gt=$('#gantt');gt.insertAdjacentHTML('beforeend',berths.map((b,i)=>`<div class="lane"><span><b>${b[0]}</b>${b[1]}</span></div>`).join('')+'<div class="now" id="now"></div>');
+const lanes=$$('.lane');
+const vs=calls.map((c,i)=>{const b=document.createElement('button');b.className='vsl';b.textContent=c[0];b.addEventListener('click',()=>vsel(i));return b});
+let opt=false,selV=-1;
+const place=()=>calls.forEach((c,i)=>{const b=vs[i],ln=opt?c[5]:c[1],st=opt?c[6]:c[2],len=opt?c[7]:c[3];if(b.parentNode!==lanes[ln])lanes[ln].appendChild(b);b.style.left=st/H*100+'%';b.style.width=Math.min(len,H-st)/H*100+'%';b.classList.toggle('idle',!opt&&c[4]>0)});
+const vsel=i=>{selV=i;vs.forEach((b,k)=>b.classList.toggle('sel',k===i));const c=calls[i];const ln=opt?c[5]:c[1],len=opt?c[7]:c[3];$('#vdet').innerHTML=`<b>${esc(c[0])} · ${c[8].toLocaleString('en-US')} TEU · ${berths[ln][0]}</b><span class="muted">${len} h at berth${!opt&&c[4]?`, of which ${c[4]} h idle waiting for cranes or paperwork`:''}. ${opt?'Firm ETA 72 h ahead; stowage plan shared with the yard.':'First come, first served.'}</span>`};
+place();
+$('#anch').insertAdjacentHTML('beforeend',['MV Natuna Link','MV Karimata Bay','MV Flores Tide','MV Bunaken Wave'].map(n=>`<span>${n}</span>`).join(''));
+$('#qcs').innerHTML=Array.from({length:8},(_,i)=>`<button class="qc${i===5?' warn':''}" data-i="${i}"><em>QC ${i+1}</em><span>${i===5?'Bearing hot':'Normal'}</span><div class="bar"><i style="width:${i===5?62:86+(i*5)%12}%"></i></div></button>`).join('');
+$$('.qc').forEach(q=>q.addEventListener('click',()=>{const i=+q.dataset.i;if(q.classList.contains('warn')){q.classList.remove('warn');q.querySelector('span').textContent='Service 02:00';q.querySelector('i').style.width='95%';add($('#blog'),'g',`QC ${i+1} service booked`,'Moved into the 02:00 to 04:00 idle window',5);toast(`QC ${i+1} maintenance moved to idle berth hours`)}else toast(`QC ${i+1} · availability ${(94.5+i*.3).toFixed(1)}% · vibration normal`)}));
+const blog=$('#blog');add(blog,'w','QC 6 bearing temperature rising','Click QC 6 to book service in an idle window',5);add(blog,'','B4 forecast 74% occupancy','B1 and B2 below 63%; rebalance advised',5);
+const kp=(id,v)=>$(id).textContent=v;
+const anim=(el,a,b,dec,suf,dur=1300)=>{if(reduce){el.textContent=b.toFixed(dec)+suf;return}const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/dur),e=1-(1-k)**3;el.textContent=(a+(b-a)*e).toFixed(dec)+suf;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)};
+$('#opt').addEventListener('click',()=>{if(opt)return toast('Plan already optimised');opt=true;place();if(selV>=0)vsel(selV);$$('#anch span').forEach((s,i)=>{if(i<3)setTimeout(()=>s.classList.add('gone'),300+i*300)});
+ anim($('#k-prod'),68.5,73.3,1,'');kp('#k-prod-d','Full plan, +7.0%');anim($('#k-bt'),32.3,30.2,1,' h');kp('#k-bt-d','Less idle time');anim($('#k-q'),4,1,0,'');kp('#k-q-d','Peak wait ≤ 24 h');$('#k-q-d').classList.remove('bad');anim($('#k-bor'),74,69,0,'%');kp('#k-bor-d','Load spread to B1, B2');$('#k-bor-d').classList.remove('bad');
+ add(blog,'g','Two calls moved to B1 and B2','Anchorage cleared from 4 to 1 vessel',5);notify('g','Berth plan optimised','Two calls moved off B4');toast('Optimiser moved 2 calls and cut idle time')});
+$('#undo').addEventListener('click',()=>{if(!opt)return;opt=false;place();if(selV>=0)vsel(selV);$$('#anch span').forEach(s=>s.classList.remove('gone'));kp('#k-prod','68.5');kp('#k-prod-d','2025 baseline');kp('#k-bt','32.3 h');kp('#k-bt-d','2025 baseline');kp('#k-q','4');kp('#k-q-d','Queue building');$('#k-q-d').classList.add('bad');kp('#k-bor','74%');kp('#k-bor-d','2025 level');$('#k-bor-d').classList.add('bad');toast('Plan restored to first come, first served')});
+
+/* ---- yard panel ---- */
+const blocks='ABCDEFGH'.split('');let blkSel=null;
+$('#yard').innerHTML=blocks.map(b=>`<button class="blk" data-b="${b}"><em>Block ${b}</em><div class="cells">${Array.from({length:24},()=>`<i class="${Math.random()<.6?'h':''}"></i>`).join('')}</div></button>`).join('');
+$$('.blk').forEach(b=>b.addEventListener('click',()=>{blkSel=blkSel===b.dataset.b?null:b.dataset.b;$$('.blk').forEach(x=>x.classList.toggle('sel',x.dataset.b===blkSel));$('#blkF').textContent=blkSel?'block '+blkSel+' only':'all blocks';$$('#yfeed .item').forEach(it=>it.hidden=blkSel&&it.dataset.b!==blkSel)}));
+let ocr=new Set([0,1]);
+$('#gates').innerHTML=Array.from({length:10},(_,i)=>`<button class="${i<2?'ocr':''}" data-g="${i}" aria-pressed="${i<2}">${i+1}</button>`).join('');
+const setTT=()=>{kp('#k-ocr',ocr.size+' of 10');kp('#k-ocr-d',ocr.size>2?'Stage 2 adds 2 lanes':'Today\'s gate');kp('#k-tt',Math.max(61,65-(ocr.size-2)*1.5).toFixed(0)+' min')};
+$$('#gates button').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.g;ocr.has(i)?ocr.delete(i):ocr.add(i);b.classList.toggle('ocr',ocr.has(i));b.setAttribute('aria-pressed',ocr.has(i));setTT()}));
+const cells=$$('#yard .cells i'),yfeed=$('#yfeed'),flow=$$('#flow div');
+const own=['MSKU','TCLU','CMAU','SEGU','BMOU','TGHU','OOLU','HLXU'],cn=['PT Sinar Bahari','PT Mitra Pangan','CV Tirta Logam','PT Delta Tekstil','PT Garuda Kemas','PT Nusa Elektrik'];
+let alerts=0,live=true;
+const release=()=>{const i=Math.floor(Math.random()*cells.length),c=cells[i],bk=blocks[Math.floor(i/24)],no=own[i%8]+' '+(100000+Math.floor(Math.random()*899999));
+ flow.forEach((f,k)=>setTimeout(()=>{flow.forEach(x=>x.classList.remove('on'));f.classList.add('on')},k*380));setTimeout(()=>flow.forEach(x=>x.classList.remove('on')),1900);
+ c.className='r';setTimeout(()=>c.className='p',3000);setTimeout(()=>c.className='',8000);
+ add(yfeed,'g',no+' pickup ready',`Block ${bk} · ${cn[i%6]} trucker alerted`,8);yfeed.firstChild.dataset.b=bk;if(blkSel&&bk!==blkSel)yfeed.firstChild.hidden=true;
+ alerts++;kp('#k-al',alerts);const g=$$('#gates button')[i%10];g.classList.add('busy');setTimeout(()=>g.classList.remove('busy'),2200);minutes+=6};
+$('#rel').addEventListener('click',release);
+$('#live').addEventListener('click',e=>{live=!live;e.currentTarget.textContent=live?'Pause feed':'Resume feed';e.currentTarget.setAttribute('aria-pressed',live)});
+release();release();release();
+
+/* ---- safety panel ---- */
+const qm=$('#qmap');let zx=420;
+const lanesY=[205,232];
+qm.innerHTML=`<rect width="800" height="110" fill="#2b72ae"/>${[90,250,410,570].map(x=>`<rect x="${x}" y="28" width="130" height="46" rx="8" fill="#1d5a8e" stroke="rgba(255,255,255,.3)"/>`).join('')}
+${[150,330,490,660].map(x=>`<rect x="${x-6}" y="16" width="12" height="150" fill="#e9f4ff" opacity=".8"/>`).join('')}
+<line x1="0" y1="110" x2="800" y2="110" stroke="#fff" stroke-opacity=".6"/>
+<rect class="zone" data-z="1" x="0" y="185" width="800" height="70" fill="rgba(255,255,255,0)"/>
+${[0,1,2,3].map(r=>Array.from({length:9},(_,k)=>`<rect class="zone" data-x="${66+k*84}" x="${30+k*84}" y="${270+r*36}" width="74" height="26" rx="3" fill="rgba(255,255,255,${.1+((k+r)%3)*.06})"/>`).join('')).join('')}
+<g id="crew" style="transition:transform .8s"><circle cx="0" cy="208" r="38" fill="rgba(255,122,69,.12)" stroke="#ff7a45" stroke-dasharray="5 5"/><circle cx="0" cy="208" r="7" fill="#ff7a45"/><text x="0" y="178" text-anchor="middle" font-size="14" fill="#fff" font-family="Poppins">Lashing crew</text></g>
+${[['M-40 205 H840','#fff',14,'HT-07'],['M840 232 H-40','#cfe3f3',17,'HT-12'],['M110 420 V120','#ffd45a',11,'RS-03']].map(r=>`<path id="${r[3]}" d="${r[0]}" fill="none" stroke="rgba(255,255,255,.15)" stroke-dasharray="6 8"/><g><rect x="-14" y="-9" width="28" height="18" rx="4" fill="${r[1]}"/><text y="-14" text-anchor="middle" font-size="13" fill="#fff" font-family="Poppins">${r[3]}</text><animateMotion dur="${r[2]}s" repeatCount="indefinite"><mpath href="#${r[3]}"/></animateMotion></g>`).join('')}
+<g id="ring" opacity="0"><circle id="ringC" cx="420" cy="208" r="38" fill="none" stroke="#ff6b6b" stroke-width="3"><animate attributeName="r" from="38" to="90" dur="1s" repeatCount="indefinite"/><animate attributeName="opacity" from="1" to="0" dur="1s" repeatCount="indefinite"/></circle></g>`;
+const moveCrew=x=>{zx=x;$('#crew').setAttribute('transform',`translate(${x},0)`);$('#ringC').setAttribute('cx',x)};moveCrew(420);
+$$('#qmap .zone').forEach(z=>z.addEventListener('click',e=>{const r=qm.getBoundingClientRect();const x=z.dataset.x?+z.dataset.x:Math.round((e.clientX-r.left)*800/r.width);moveCrew(Math.max(40,Math.min(760,x)));toast('Lashing crew zone moved; vehicles warned on approach')}));
+const sfeed=$('#sfeed');let px=0;
+const near=v=>{px++;kp('#k-px',px);$('#ring').setAttribute('opacity','1');setTimeout(()=>$('#ring').setAttribute('opacity','0'),2400);const m=(2+Math.random()*3).toFixed(1);add(sfeed,'a','Proximity alert · '+v,m+' m from lashing crew · slowed to 5 km/h',5);notify('a','Proximity alert · '+v,m+' m from lashing crew')};
+$('#haz').addEventListener('click',()=>near('HT-07'));
+add(sfeed,'','Permit PTW-2031 approved','Hot work at B3 crane rail',5);add(sfeed,'w','Fatigue risk · RS operator','11.4 h on shift; rotate now',5);
+const crew=[['QC operator, B3',7.5],['RS operator, yard C',11.4],['HT driver 07',9.1],['RTG operator 14',6.2],['Lashing lead, B4',10.2]];
+const drawR=()=>{$('#roster').innerHTML=crew.map((c,i)=>{const col=c[1]>=11?'var(--bad)':c[1]>=10?'var(--warn)':'var(--ok)';return `<button data-i="${i}" title="Click to rotate"><span>${c[0]} · ${c[1].toFixed(1)} h</span><span class="bar"><i style="width:${Math.min(100,c[1]/12*100)}%;background:${col}"></i></span></button>`}).join('');$$('#roster button').forEach(b=>b.addEventListener('click',()=>{const c=crew[+b.dataset.i];if(c[1]<10)return toast(c[0]+' is within the shift limit');add(sfeed,'g','Relief sent · '+c[0],'Operator rotated after '+c[1].toFixed(1)+' h',5);c[1]=0.5;drawR();toast('Relief sent to '+c[0])}))};drawR();
+const permits=[['Hot work B3',1],['Work at height QC 6',1],['Reefer repair C',0],['Confined space E',1]];
+const drawP=()=>{$('#permits').innerHTML=permits.map((p,i)=>`<button class="${p[1]?'ok':'wait'}" data-i="${i}">${p[0]} · ${p[1]?'approved':'pending, click to approve'}</button>`).join('');kp('#k-pc',permits.filter(p=>p[1]).length+' of 4');$$('#permits button').forEach(b=>b.addEventListener('click',()=>{const p=permits[+b.dataset.i];if(p[1])return toast(p[0]+': isolation verified, valid to 18:00');p[1]=1;drawP();add(sfeed,'g','Permit approved · '+p[0],'Isolation checklist complete',5);toast('Permit approved')}))};drawP();
+
+/* ---- decide ---- */
+const conds=$$('#conds .cond');
+const verdict=first=>{const n=conds.filter(c=>c.getAttribute('aria-pressed')==='true').length,ok=n===3;const o=$('#outcome');o.className='outcome'+(ok?' go':'');
+ o.innerHTML=ok?'<span class="big">Buy</span><span><b>Gate passed</b></span>':`<span class="big">${n}/3</span><span><b>Keep Stage 1</b></span>`;
+ if(ok&&!first)toast('Gate 0 passed')};
+conds.forEach(c=>c.addEventListener('click',()=>{const on=c.getAttribute('aria-pressed')!=='true';c.setAttribute('aria-pressed',on);verdict()}));verdict(true);
+const E1=[[4.1,0],[5,60],[6,123],[7,186],[8,249],[9,312]];
+const npvAt=g=>{for(let i=1;i<E1.length;i++)if(g<=E1[i][0]){const[a,b]=[E1[i-1],E1[i]];return a[1]+(b[1]-a[1])*(g-a[0])/(b[0]-a[0])}return 312};
+const opts=[144,186,210,317];
+let opIdx=1,shown=186;
+const setNPV=()=>{const g=+$('#gain').value;$('#gainL').textContent=g.toFixed(1)+'%';const v=opIdx===1?npvAt(g):opts[opIdx];
+ const el=$('#npv'),from=shown;shown=v;const t0=performance.now();const fmt=x=>'Rp'+Math.round(x)+' bn';const f=t=>{const q=Math.min(1,(t-t0)/500),e=1-(1-q)**3;el.textContent=fmt(from+(v-from)*e);if(q<1&&!reduce)requestAnimationFrame(f);else el.textContent=fmt(v)};requestAnimationFrame(f);
+ $('#slw').style.visibility=opIdx===1?'visible':'hidden';$('#water').style.height=(20+Math.max(0,v)/330*70)+'%'};
+$('#gain').addEventListener('input',setNPV);
+$$('#opts button').forEach(b=>b.addEventListener('click',()=>{opIdx=+b.dataset.o;$$('#opts button').forEach(x=>x.setAttribute('aria-pressed',x===b));setNPV()}));
+setNPV();
+
+/* ---- roadmap voyage ---- */
+const road=[
+ {d:'Jan 2027',t:'Stage 1 live',r:'Planning cell, sensors on 8 QC, pickup ready alerts and the safety baseline start together.',chips:['Rp21.3 bn Stage 1 CAPEX','Rp26.3 bn safety baseline','Rp5 bn a year planning cell'],pass:'Gain is measured every month as TEU per berth hour against the same months of 2025.',fail:'Nothing to fail yet: Stage 1 is worth Rp144 bn of NPV on its own.',cap:47.6,vol:'2.11',npv:'Rp144 bn'},
+ {d:'Jun 2027',t:'Checkpoint',r:'Board, on COO advice, decides whether the TOS study is worth starting.',chips:['Gain ≥ 2.0%','Sales on track for 90%','Early signs of positive incremental NPV'],pass:'Commission the Rp2.1 bn independent simulation of the TOS gain.',fail:'Keep Stage 1 and skip the study; no money is spent on Stage 2.',cap:49.7,vol:'2.11',npv:'Rp144 bn'},
+ {d:'Oct 2027',t:'Gate 0',r:'The big decision: buy the integrated digital layer or stay on the foundation.',chips:['Measured plus simulated gain ≥ 7%','8% with per-day storage','90% of freed capacity sold','Incremental NPV over Stage 1 > 0'],pass:'Buy the digital layer; payments of Rp42.4 bn start in 2028.',fail:'Retest every year and stay on Stage 1.',cap:92.1,vol:'2.14',npv:'Rp186 bn'},
+ {d:'Oct 2029',t:'Gate 1',r:'TOS goes live in May 2029, the quietest month, after a parallel run. Gate 1 checks it works at scale.',chips:['≥ 5% realised on B1 to B3','Jun to Sep 2029 vs B4 and B5','40 h training per operator'],pass:'Release IoT on MHC and RTG, OCR lanes and the first vendor tranche.',fail:'Stop; withhold tranches and use the break clause.',cap:180.1,vol:'2.18',npv:'Rp186 bn'},
+ {d:'Dec 2030',t:'Gate 2',r:'Twelve months of realised gain decide the final tranche.',chips:['≥ 5% for 12 months','Peak month YOR tracked','Truck slots only if YOR > 80%'],pass:'Pay the last Rp34.6 bn tranche in 2031; the full plan serves 2.23 M TEU from 2031.',fail:'Withhold the last tranche; extended vendor support.',cap:274.0,vol:'2.23',npv:'Rp186 bn'}];
+const RS=$('#rsvg'),PTS=[[90,150],[330,110],[600,165],[860,95],[1110,140]];
+const dPath='M20 170 C 60 160, 70 150, 90 150 S 250 100, 330 110 S 520 180, 600 165 S 780 80, 860 95 S 1040 150, 1110 140 S 1180 130, 1190 128';
+RS.innerHTML=`<path class="lane" d="${dPath}"/><path class="done" id="rdone" d="${dPath}"/>`+PTS.map((p,i)=>`<g class="buoy" data-i="${i}" tabindex="0" role="button" aria-label="${road[i].d} ${road[i].t}"><circle class="ring" cx="${p[0]}" cy="${p[1]}" r="14"/><circle class="core" cx="${p[0]}" cy="${p[1]}" r="12"/><text class="bl" x="${p[0]}" y="${p[1]+(i%2?-34:44)}" text-anchor="middle">${road[i].t}</text><text class="bd" x="${p[0]}" y="${p[1]+(i%2?-54:64)}" text-anchor="middle">${road[i].d}</text></g>`).join('')+`<g id="vship"><g class="hull"><path d="M-30 -2h60l-8 12h-44z" fill="#0a2b4d"/><path d="M-30 -2h60l-2 3h-56z" fill="#c8402e"/><rect x="-22" y="-12" width="10" height="9" fill="#ff7a45"/><rect x="-11" y="-12" width="10" height="9" fill="#e9f4ff"/><rect x="0" y="-12" width="10" height="9" fill="#3a86c2"/><rect x="-11" y="-21" width="10" height="9" fill="#ff7a45"/><rect x="14" y="-22" width="10" height="20" fill="#f2f7fb"/></g></g>`;
+const rdone=$('#rdone'),RL=rdone.getTotalLength();rdone.style.strokeDasharray=RL;
+const lenAt=PTS.map(p=>{let best=0,bd=1e9;for(let l=0;l<=RL;l+=4){const q=rdone.getPointAtLength(l);const d=(q.x-p[0])**2+(q.y-p[1])**2;if(d<bd){bd=d;best=l}}return best});
+let ri=0,playing=null;
+const goTo=i=>{ri=Math.max(0,Math.min(road.length-1,i));const r=road[ri];
+ rdone.style.strokeDashoffset=RL-lenAt[ri];const p=PTS[ri];$('#vship').style.transform=`translate(${p[0]}px,${p[1]-16}px)`;
+ $$('#rsvg .buoy').forEach((g,k)=>{g.classList.toggle('past',k<ri);g.classList.toggle('cur',k===ri)});
+ $('#capT').textContent='Rp'+r.cap.toFixed(1)+' bn';const rt=$('.route');rt.scrollTo({left:Math.max(0,p[0]/1200*rt.scrollWidth-rt.clientWidth/2),behavior:reduce?'auto':'smooth'});$('#capB').style.width=(r.cap/274*100)+'%';
+ $('#vcard').innerHTML=`<div class="vinfo" key="${ri}"><em>${r.d}</em><h3>${r.t}</h3><p>${r.r}</p><div class="chips">${r.chips.map(c=>`<span>${c}</span>`).join('')}</div><div class="out p"><b>If it passes</b>${r.pass}</div><div class="out f"><b>If it does not</b>${r.fail}</div></div><div class="vstats"><div><span>Milestone</span><b>${ri+1} of 5</b></div><div><span>Volume served that year</span><b>${r.vol} M</b></div><div><span>Spent to date</span><b>Rp${r.cap.toFixed(1)} bn</b></div><div><span>Value in play</span><b>${r.npv}</b></div></div>`};
+$('#rsvg').style.overflow='visible';
+$$('#rsvg .buoy').forEach(g=>{g.addEventListener('click',()=>{stopPlay();goTo(+g.dataset.i)});g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stopPlay();goTo(+g.dataset.i)}})});
+const stopPlay=()=>{if(playing){clearInterval(playing);playing=null;$('#vPlay').textContent='Sail the roadmap'}};
+$('#vPrev').addEventListener('click',()=>{stopPlay();goTo(ri-1)});
+$('#vNext').addEventListener('click',()=>{stopPlay();goTo(ri+1)});
+$('#vPlay').addEventListener('click',()=>{if(playing)return stopPlay();goTo(0);$('#vPlay').textContent='Pause';playing=setInterval(()=>{if(ri>=road.length-1)return stopPlay();goTo(ri+1)},2600)});
+$('#voyage').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){stopPlay();goTo(ri+1)}if(e.key==='ArrowLeft'){stopPlay();goTo(ri-1)}});
+goTo(0);
+const voyObs=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!reduce&&ri===0&&!playing){$('#vPlay').click();voyObs.disconnect()}},{threshold:.5});voyObs.observe($('#voyage'));
+
+/* ---- motion: parallax, reveal, tilt ---- */
+if(!reduce){
+ const tw=$('#tw'),un=$('.hero .under'),pars=$$('.par');let pmx=0,pmy=0,ticking=false;
+ const upd=()=>{ticking=false;const y=Math.min(scrollY,innerHeight);tw.style.transform=`translate3d(${pmx*-8}px,${y*.12}px,0)`;un.style.transform=`translateY(${y*.06}px)`;un.style.opacity=Math.max(0,1-y/(innerHeight*.55));pars.forEach(p=>{p.style.transform=`translate3d(${pmx*-(+p.dataset.m)}px,${y*(+p.dataset.d)+pmy*-(+p.dataset.m)*.5}px,0)`})};
+ const req=()=>{if(!ticking){ticking=true;requestAnimationFrame(upd)}};
+ addEventListener('scroll',req,{passive:true});
+ $('.hero').addEventListener('pointermove',e=>{pmx=e.clientX/innerWidth-.5;pmy=e.clientY/innerHeight-.5;req()},{passive:true});
+ const rvEls=$$('.section h2.big,.section p.lead,.board,.tabs,.voyage,.cards .card');
+ rvEls.forEach((el,i)=>{el.classList.add('rv');el.style.transitionDelay=(el.matches('.card')?(i%5)*90:0)+'ms'});
+ const rvObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');rvObs.unobserve(e.target)}}),{threshold:.12});
+ rvEls.forEach(el=>rvObs.observe(el));
+ setTimeout(()=>rvEls.forEach(el=>el.classList.add('in')),4000);
+ $$('.card,.kpi,.opt,.spot,.vstats div').forEach(el=>{el.classList.add('tilt');el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;el.style.transform=`perspective(700px) rotateX(${-y*6}deg) rotateY(${x*8}deg) translateY(-2px)`});el.addEventListener('pointerleave',()=>el.style.transform='')});
+}
+
+/* ---- live loop ---- */
+notify('w','QC 6 bearing temperature rising','Book service in an idle window');notify('','B4 forecast 74% occupancy','Rebalance advised');notify('a','Fatigue risk · RS operator','11.4 h on shift');
+let tick=0;
+const loop=setInterval(()=>{minutes+=3;tick++;['#clk1','#clk2','#clk3'].forEach(i=>kp(i,clk()));$('#now').style.left=`calc(58px + (100% - 58px) * ${((minutes-360)/60%H)/H})`;
+ if(live&&tick%6===0)release();if(tick%13===0)near(Math.random()<.5?'HT-12':'RS-03');
+ if(tick%5===0){crew.forEach(c=>c[1]=Math.min(12,c[1]+.06));drawR()}},1000);
+}
+</script>
+</body>
+</html>
